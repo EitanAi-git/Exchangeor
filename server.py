@@ -122,6 +122,10 @@ def yahoo_pair(base, quote):
 GOOGLE_PRICE_RE = re.compile(r'data-last-price="([0-9.eE+-]+)"')
 # The big visible price; used when the data attribute is missing.
 GOOGLE_PRICE_DIV_RE = re.compile(r'class="YMlKec fxKbKc">\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
+# 2026 layout: <span jsname="Pdsbrc" class=""><span>0.9185</span></span>
+GOOGLE_PRICE_SPAN_RE = re.compile(r'jsname="Pdsbrc"[^>]*>\s*<span>\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
+# Google Finance has no API; its markup changes, so try every known layout.
+GOOGLE_PATTERNS = (GOOGLE_PRICE_RE, GOOGLE_PRICE_SPAN_RE, GOOGLE_PRICE_DIV_RE)
 GOOGLE_TIME_RE = re.compile(r'data-last-normal-market-timestamp="(\d+)"')
 
 
@@ -129,7 +133,7 @@ def google_pair(base, quote):
     url = f"https://www.google.com/finance/quote/{base}-{quote}?hl=en"
     # The CONSENT cookie skips the EU cookie wall that would hide the quote.
     html = http_get(url, headers={"Cookie": "CONSENT=YES+cb", "Accept-Language": "en"})
-    match = GOOGLE_PRICE_RE.search(html) or GOOGLE_PRICE_DIV_RE.search(html)
+    match = next((m for m in (p.search(html) for p in GOOGLE_PATTERNS) if m), None)
     if not match:
         title = re.search(r"<title>(.*?)</title>", html, re.S)
         hint = f" (page: {title.group(1).strip()[:80]})" if title else ""

@@ -33,6 +33,8 @@ def fake_get(url, headers=None):
             return f'<div data-last-price="{USD_RATES[quote]}" data-last-normal-market-timestamp="1700000000">'
         if base == "EUR" and quote == "JPY":  # markup without the data attribute
             return '<div class="YMlKec fxKbKc">1,234.5</div>'
+        if base == "GBP" and quote == "ILS":  # 2026 markup
+            return '<div class="N6SYTe"><span jsname="Pdsbrc" class=""><span>4.6512</span></span></div>'
         return "<html>nothing</html>"
     raise AssertionError(url)
 
@@ -64,6 +66,9 @@ class RateTests(unittest.TestCase):
 
     def test_google_visible_price(self):
         self.assertEqual(server.get_rate("EUR", "JPY", "google")["rate"], 1234.5)
+
+    def test_google_2026_markup(self):
+        self.assertEqual(server.get_rate("GBP", "ILS", "google")["rate"], 4.6512)
 
     def test_unavailable(self):
         with self.assertRaises(server.RateError):
