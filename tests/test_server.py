@@ -34,7 +34,11 @@ def fake_get(url, headers=None):
         if base == "EUR" and quote == "JPY":  # markup without the data attribute
             return '<div class="YMlKec fxKbKc">1,234.5</div>'
         if base == "GBP" and quote == "ILS":  # 2026 markup
-            return '<div class="N6SYTe"><span jsname="Pdsbrc" class=""><span>4.6512</span></span></div>'
+            # An unrelated price comes first on the real page; the pair's
+            # own price follows the heading.
+            return ('<span jsname="Pdsbrc" class=""><span>1,101.28</span></span>'
+                    '<div role="heading" aria-level="1" class="zzDege">British Pound / Israeli New Shekel</div>'
+                    '<div class="N6SYTe"><span jsname="Pdsbrc" class=""><span>4.6512</span></span></div>')
         return "<html>nothing</html>"
     raise AssertionError(url)
 

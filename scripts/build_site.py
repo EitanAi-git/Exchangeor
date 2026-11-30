@@ -70,7 +70,11 @@ def diagnose_google():
         print("google diagnose:", exc)
         return
     print(f"google diagnose: {len(html)} bytes")
-    for pat in (r"last-price", r"YMlKec", r"0\.[89]\d{3}"):
+    for m in re.finditer(r'jsname="Pdsbrc"[^>]*>\s*<span>([^<]*)<', html):
+        print(f"  Pdsbrc at {m.start()}: {m.group(1)}")
+    head = server.GOOGLE_HEADING_RE.search(html)
+    print(f"  heading at {head.start()}: {head.group(0)[:120]!r}" if head else "  heading: not found")
+    for pat in (r"States Dollar / Euro", r"last-price", r"YMlKec"):
         for m in list(re.finditer(pat, html))[:3]:
             print(f"  [{pat}] ...{html[max(0, m.start() - 150):m.end() + 100]!r}")
 
@@ -102,7 +106,7 @@ def main(out_dir):
 
     cross_check(sources)
 
-    if len(sources["google"]["rates"]) < 50:
+    if len(sources["google"]["rates"]) < 100:
         diagnose_google()
 
     if len(sources["yahoo"]["rates"]) < 50:
