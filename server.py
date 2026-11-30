@@ -129,7 +129,9 @@ def google_pair(base, quote):
     html = http_get(url, headers={"Cookie": "CONSENT=YES+cb", "Accept-Language": "en"})
     match = GOOGLE_PRICE_RE.search(html)
     if not match:
-        raise RateError(f"Google: no price for {base}/{quote}")
+        title = re.search(r"<title>(.*?)</title>", html, re.S)
+        hint = f" (page: {title.group(1).strip()[:80]})" if title else ""
+        raise RateError(f"Google: no price for {base}/{quote}{hint}")
     price = float(match.group(1))
     if not valid_price(price):
         raise RateError(f"Google: bad price for {base}/{quote}")

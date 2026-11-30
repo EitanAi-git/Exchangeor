@@ -69,6 +69,8 @@ def main(out_dir):
         sources[source], missing = fetch_quotes(source)
         print(f"{source}: {len(sources[source]['rates'])} rates, "
               f"{len(missing)} unavailable: {' '.join(sorted(missing))}")
+        for code in sorted(missing)[:2]:
+            print(f"  e.g. {code}: {missing[code]}")
 
     if len(sources["yahoo"]["rates"]) < 50:
         sys.exit("Too few Yahoo quotes - refusing to publish a broken site.")
