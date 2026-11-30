@@ -32,7 +32,8 @@ def fake_get(url, headers=None):
         if base == "USD" and quote in USD_RATES:
             return f'<div data-last-price="{USD_RATES[quote]}" data-last-normal-market-timestamp="1700000000">'
         if base == "EUR" and quote == "JPY":  # markup without the data attribute
-            return '<div class="YMlKec fxKbKc">1,234.5</div>'
+            return ('<div class="YMlKec fxKbKc">9.9</div>'  # unrelated, before heading
+                    '<div>Euro / Japanese Yen</div><div class="YMlKec fxKbKc">1,234.5</div>')
         if base == "GBP" and quote == "ILS":  # 2026 markup
             # An unrelated price comes first on the real page; the pair's
             # own price follows the heading.

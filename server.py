@@ -124,21 +124,36 @@ GOOGLE_PRICE_RE = re.compile(r'data-last-price="([0-9.eE+-]+)"')
 GOOGLE_PRICE_DIV_RE = re.compile(r'class="YMlKec fxKbKc">\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
 # 2026 layout: <span jsname="Pdsbrc" class=""><span>0.9185</span></span>
 GOOGLE_PRICE_SPAN_RE = re.compile(r'jsname="Pdsbrc"[^>]*>\s*<span>\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
-GOOGLE_HEADING_RE = re.compile(r'role="heading" aria-level="1"[^>]*>[^<]*/[^<]*<')
-# Google Finance has no API; its markup changes, so try every known layout.
-GOOGLE_PATTERNS = (GOOGLE_PRICE_RE, GOOGLE_PRICE_SPAN_RE, GOOGLE_PRICE_DIV_RE)
+# The pair's heading, e.g. <div class="gO24Ff">United States Dollar / Euro</div>
+GOOGLE_HEADING_RE = re.compile(r">([^<>]{2,60}) / ([^<>]{2,60})</div>")
 GOOGLE_TIME_RE = re.compile(r'data-last-normal-market-timestamp="(\d+)"')
+
+
+def parse_google_price(html):
+    """Find the quoted pair's price in a Google Finance page.
+
+    Google Finance has no API and its markup changes, so this tries every
+    layout seen so far. The page also shows other prices (market indexes,
+    related pairs), so the visible-price layouts only count when they sit
+    right after the pair's "X / Y" heading.
+    """
+    match = GOOGLE_PRICE_RE.search(html)
+    if match:
+        return match
+    for head in GOOGLE_HEADING_RE.finditer(html):
+        window = html[head.end():head.end() + 600]
+        for pattern in (GOOGLE_PRICE_SPAN_RE, GOOGLE_PRICE_DIV_RE):
+            match = pattern.search(window)
+            if match:
+                return match
+    return None
 
 
 def google_pair(base, quote):
     url = f"https://www.google.com/finance/quote/{base}-{quote}?hl=en"
     # The CONSENT cookie skips the EU cookie wall that would hide the quote.
     html = http_get(url, headers={"Cookie": "CONSENT=YES+cb", "Accept-Language": "en"})
-    # Other prices (indexes, related pairs) appear on the page too, so start
-    # looking at the main heading, e.g. "United States Dollar / Euro".
-    head = GOOGLE_HEADING_RE.search(html)
-    start = head.end() if head else 0
-    match = next((m for m in (p.search(html, start) for p in GOOGLE_PATTERNS) if m), None)
+    match = parse_google_price(html)
     if not match:
         title = re.search(r"<title>(.*?)</title>", html, re.S)
         hint = f" (page: {title.group(1).strip()[:80]})" if title else ""

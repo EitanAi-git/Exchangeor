@@ -74,6 +74,8 @@ def diagnose_google():
         print(f"  Pdsbrc at {m.start()}: {m.group(1)}")
     head = server.GOOGLE_HEADING_RE.search(html)
     print(f"  heading at {head.start()}: {head.group(0)[:120]!r}" if head else "  heading: not found")
+    m = server.parse_google_price(html)
+    print(f"  parsed price: {m.group(1) if m else None}")
     for pat in (r"States Dollar / Euro", r"last-price", r"YMlKec"):
         for m in list(re.finditer(pat, html))[:3]:
             print(f"  [{pat}] ...{html[max(0, m.start() - 150):m.end() + 100]!r}")
