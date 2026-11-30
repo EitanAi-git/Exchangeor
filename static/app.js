@@ -383,6 +383,9 @@ async function init() {
   const radio = document.querySelector(`input[name="source"][value="${src}"]`);
   if (radio) radio.checked = true;
 
+  CurrencyPicker.attach(els.from, { label: "From currency" });
+  CurrencyPicker.attach(els.to, { label: "To currency" });
+
   els.from.addEventListener("change", onPairChange);
   els.to.addEventListener("change", onPairChange);
   els.amount.addEventListener("input", debounce(() => {
