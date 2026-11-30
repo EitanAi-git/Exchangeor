@@ -47,6 +47,19 @@ def fetch_quotes(source):
     return {"rates": rates, "times": times, "unavailable": sorted(missing)}, missing
 
 
+def cross_check(sources, tolerance=0.05):
+    """Drop Google quotes far from Yahoo's: a sign the page was misparsed."""
+    y, g = sources["yahoo"]["rates"], sources["google"]["rates"]
+    for code in ("EUR", "GBP", "JPY", "INR", "ILS"):
+        print(f"  check {code}: yahoo={y.get(code)} google={g.get(code)}")
+    for code in [c for c in g if c in y]:
+        if abs(g[code] / y[code] - 1) > tolerance:
+            print(f"  dropping google {code}: {g[code]} vs yahoo {y[code]}")
+            del g[code]
+            sources["google"]["times"].pop(code, None)
+            sources["google"]["unavailable"] = sorted(sources["google"]["unavailable"] + [code])
+
+
 def diagnose_google():
     """Print what Google's page looks like around the price, to fix parsing."""
     import re
@@ -86,6 +99,8 @@ def main(out_dir):
               f"{len(missing)} unavailable: {' '.join(sorted(missing))}")
         for code in sorted(missing)[:2]:
             print(f"  e.g. {code}: {missing[code]}")
+
+    cross_check(sources)
 
     if len(sources["google"]["rates"]) < 50:
         diagnose_google()
