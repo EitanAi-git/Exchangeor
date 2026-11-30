@@ -124,6 +124,7 @@ GOOGLE_PRICE_RE = re.compile(r'data-last-price="([0-9.eE+-]+)"')
 GOOGLE_PRICE_DIV_RE = re.compile(r'class="YMlKec fxKbKc">\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
 # 2026 layout: <span jsname="Pdsbrc" class=""><span>0.9185</span></span>
 GOOGLE_PRICE_SPAN_RE = re.compile(r'jsname="Pdsbrc"[^>]*>\s*<span>\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
+GOOGLE_HEADING_RE = re.compile(r'role="heading" aria-level="1"[^>]*>[^<]*/[^<]*<')
 # Google Finance has no API; its markup changes, so try every known layout.
 GOOGLE_PATTERNS = (GOOGLE_PRICE_RE, GOOGLE_PRICE_SPAN_RE, GOOGLE_PRICE_DIV_RE)
 GOOGLE_TIME_RE = re.compile(r'data-last-normal-market-timestamp="(\d+)"')
@@ -133,7 +134,11 @@ def google_pair(base, quote):
     url = f"https://www.google.com/finance/quote/{base}-{quote}?hl=en"
     # The CONSENT cookie skips the EU cookie wall that would hide the quote.
     html = http_get(url, headers={"Cookie": "CONSENT=YES+cb", "Accept-Language": "en"})
-    match = next((m for m in (p.search(html) for p in GOOGLE_PATTERNS) if m), None)
+    # Other prices (indexes, related pairs) appear on the page too, so start
+    # looking at the main heading, e.g. "United States Dollar / Euro".
+    head = GOOGLE_HEADING_RE.search(html)
+    start = head.end() if head else 0
+    match = next((m for m in (p.search(html, start) for p in GOOGLE_PATTERNS) if m), None)
     if not match:
         title = re.search(r"<title>(.*?)</title>", html, re.S)
         hint = f" (page: {title.group(1).strip()[:80]})" if title else ""
