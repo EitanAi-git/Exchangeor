@@ -127,3 +127,6 @@ tbody tr:hover { background: var(--bg); }
   .result-main { font-size: 1.6rem; }
   #filter { width: 100%; }
 }
+
+footer { text-align: center; margin-top: 8px; }
+footer a { color: var(--accent); }

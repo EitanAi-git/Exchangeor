@@ -75,6 +75,13 @@ class RateTests(unittest.TestCase):
     def test_google_2026_markup(self):
         self.assertEqual(server.get_rate("GBP", "ILS", "google")["rate"], 4.6512)
 
+    def test_static_currency_list_in_sync(self):
+        # The Android app reads static/currencies.json; keep it equal to currencies.py.
+        path = os.path.join(os.path.dirname(server.STATIC_DIR), "static", "currencies.json")
+        with open(path, encoding="utf-8") as f:
+            listed = {c["code"]: c["name"] for c in json.load(f)}
+        self.assertEqual(listed, server.CURRENCIES)
+
     def test_unavailable(self):
         with self.assertRaises(server.RateError):
             server.get_rate("USD", "KPW", "yahoo")

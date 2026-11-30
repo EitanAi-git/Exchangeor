@@ -1,0 +1,55 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "io.github.exchangeor"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.github.exchangeor"
+        minSdk 26  // Android 8+, needed for the adaptive icon
+        targetSdk 35
+        // CI passes the run number so each build installs over the last one.
+        versionCode((System.getenv("VERSION_CODE") ?: "1") as int)
+        versionName "1.0." + (System.getenv("VERSION_CODE") ?: "0")
+    }
+
+    // The web UI lives in ../../static and is shared with the website and
+    // GitHub Pages; it is packaged into the APK's assets as-is.
+    sourceSets {
+        main {
+            assets.srcDirs = ["../../static"]
+        }
+    }
+
+    // Optional release signing from CI secrets; without them the release
+    // build is signed with the debug key so it is still installable.
+    signingConfigs {
+        release {
+            def ks = System.getenv("KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+}

@@ -35,14 +35,44 @@ async function getJson(url) {
   return data;
 }
 
+// Third back end: inside the Android app (window.ExchangeorNative), live.js
+// fetches Yahoo/Google directly through the app's native HTTP bridge.
+let mode = "server"; // "server" | "static" | "native"
+let currencyList = null;
+
 async function api(path, params) {
+  if (mode === "native") return nativeApi(path, params);
   if (staticData) return staticApi(path, params);
   return getJson(`/api/${path}?${new URLSearchParams(params)}`);
 }
 
+async function nativeApi(path, p) {
+  if (path === "currencies") return currencyList;
+  const known = (c) => {
+    if (!(c in state.names)) throw new Error(`Unknown currency: ${c}`);
+    return c;
+  };
+  const src = p.source || "yahoo";
+  if (path === "convert") {
+    const from = known(p.from), to = known(p.to);
+    const info = await Live.getRate(from, to, src);
+    return { from, to, amount: p.amount, result: p.amount * info.rate, inverse: 1 / info.rate,
+      source: src, ...info };
+  }
+  if (path === "rates") return Live.allRates(known(p.base), src, currencyList.map((c) => c.code));
+  if (path === "history") return Live.getHistory(known(p.from), known(p.to), p.range);
+  throw new Error(`unknown path ${path}`);
+}
+
 async function detectMode() {
+  if (window.ExchangeorNative && typeof Live !== "undefined") {
+    mode = "native";
+    currencyList = await getJson("currencies.json");
+    return;
+  }
   try {
     staticData = await getJson("data/latest.json");
+    mode = "static";
   } catch {
     staticData = null; // no pre-built data: use the live server
   }
@@ -330,7 +360,10 @@ function onPairChange() {
 
 async function init() {
   await detectMode();
-  if (staticData) {
+  if (mode === "native") {
+    $("#mode-note").textContent = "Live quotes, fetched directly from the selected source.";
+    $("#footer").hidden = true;
+  } else if (staticData) {
     $("#mode-note").textContent =
       `Rates are snapshots refreshed about every hour (last update ${fmtTime(staticData.generated)}).`;
     els.loadAll.textContent = "Show rates for every currency";

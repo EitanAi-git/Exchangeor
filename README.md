@@ -44,6 +44,39 @@ workflow). The site will be at `https://<user>.github.io/Exchangeor/`.
 To preview the static build locally: `python3 scripts/build_site.py _site`
 and serve `_site` with any static file server.
 
+## Android app (APK)
+
+`android/` is a small native app that shows the same page in a WebView and
+gives it a native HTTP bridge, so the app fetches **live** quotes straight
+from Yahoo/Google (no server, no hourly snapshots). The quote logic is the
+JavaScript port in `static/live.js`; keep it in step with `server.py`.
+
+`.github/workflows/android.yml` builds the APK on every change to `android/` or
+`static/` and publishes it as the `android-latest` release:
+
+**Download:** `https://github.com/EitanAi-git/Exchangeor/releases/latest/download/Exchangeor.apk`
+
+Open it on the phone and allow installing from that source when Android asks.
+Requires Android 8 or newer.
+
+### Signing key (recommended)
+
+Android only installs an update over an existing app if both are signed with
+the same key. Without a key of your own, each build is signed with a new debug
+key, so you must uninstall the old app first. To fix that once:
+
+```bash
+keytool -genkeypair -v -keystore exchangeor.jks -alias exchangeor \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 exchangeor.jks   # copy the output
+```
+
+Then add repository secrets (Settings → Secrets and variables → Actions):
+`KEYSTORE_BASE64` (the base64 output), `KEYSTORE_PASSWORD`, `KEY_ALIAS`
+(`exchangeor`) and `KEY_PASSWORD`. Keep `exchangeor.jks` safe and never commit it.
+
+To build locally with the Android SDK installed: `cd android && ./gradlew assembleRelease`.
+
 ## Notes
 
 - Data comes from Yahoo's public chart endpoint and from parsing Google
