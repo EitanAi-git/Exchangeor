@@ -29,6 +29,21 @@ the quotes, caches them for 60 seconds, and serves the page plus a JSON API:
 | `GET /api/rates` | `?base=EUR&source=google`: every currency vs `base` |
 | `GET /api/history` | `?from=USD&to=JPY&range=1y` (`5d 1mo 3mo 6mo 1y 5y max`) |
 
+## GitHub Pages
+
+GitHub Pages only serves static files, so the site there works from snapshots:
+`.github/workflows/pages.yml` runs every hour, runs `scripts/build_site.py`
+(which fetches every currency's USD quote from Yahoo and Google, plus Yahoo
+history, into `data/*.json`), and deploys the page. The page notices there is no
+`/api` and reads those files instead, computing cross rates in the browser.
+
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub
+Actions**, then re-run the workflow (Actions → Deploy to GitHub Pages → Run
+workflow). The site will be at `https://<user>.github.io/Exchangeor/`.
+
+To preview the static build locally: `python3 scripts/build_site.py _site`
+and serve `_site` with any static file server.
+
 ## Notes
 
 - Data comes from Yahoo's public chart endpoint and from parsing Google

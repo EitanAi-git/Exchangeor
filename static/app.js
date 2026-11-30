@@ -23,11 +23,107 @@ const store = {
 
 const source = () => document.querySelector('input[name="source"]:checked').value;
 
-async function api(path, params) {
-  const res = await fetch(`/api/${path}?${new URLSearchParams(params)}`);
+// Two back ends with the same answers:
+//  - server.py's live /api (local run), or
+//  - pre-built JSON in data/ (GitHub Pages, refreshed by a scheduled Action).
+let staticData = null; // contents of data/latest.json when in static mode
+
+async function getJson(url) {
+  const res = await fetch(url, { cache: "no-cache" });
   const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
+}
+
+async function api(path, params) {
+  if (staticData) return staticApi(path, params);
+  return getJson(`/api/${path}?${new URLSearchParams(params)}`);
+}
+
+async function detectMode() {
+  try {
+    staticData = await getJson("data/latest.json");
+  } catch {
+    staticData = null; // no pre-built data: use the live server
+  }
+}
+
+function usdRates(src) {
+  const s = staticData.sources[src];
+  if (!s) throw new Error(`No data for source ${src}`);
+  return { ...s.rates, USD: 1 };
+}
+
+const histCache = {};
+async function usdHistory(code) {
+  if (code === "USD") return null;
+  if (!histCache[code]) {
+    histCache[code] = getJson(`data/history/${code}.json`).catch((e) => {
+      delete histCache[code];
+      throw new Error(`no history for ${code} (${e.message})`);
+    });
+  }
+  return histCache[code];
+}
+
+const RANGE_SECONDS = { "1mo": 31, "3mo": 92, "6mo": 183 };
+
+function pickRange(hist, range) {
+  const key = RANGE_SECONDS[range] ? "1y" : range;
+  const pts = hist[key];
+  if (!pts) throw new Error(`no ${range} history`);
+  if (!RANGE_SECONDS[range]) return pts;
+  const cutoff = pts[pts.length - 1][0] - RANGE_SECONDS[range] * 86400;
+  return pts.filter((p) => p[0] >= cutoff);
+}
+
+async function staticApi(path, p) {
+  const name = (c) => {
+    if (!(c in state.names)) throw new Error(`Unknown currency: ${c}`);
+    return c;
+  };
+  if (path === "currencies") return staticData.currencies;
+
+  if (path === "convert") {
+    const from = name(p.from), to = name(p.to), src = p.source || "yahoo";
+    const r = usdRates(src), times = staticData.sources[src].times;
+    const label = src === "google" ? "Google" : "Yahoo";
+    if (!(from in r)) throw new Error(`${label} has no quote for ${from}`);
+    if (!(to in r)) throw new Error(`${label} has no quote for ${to}`);
+    const rate = r[to] / r[from];
+    const ts = [times[from], times[to]].filter(Boolean);
+    return {
+      from, to, amount: p.amount, result: p.amount * rate, rate, inverse: 1 / rate, source: src,
+      method: from === to ? "identity" : from === "USD" || to === "USD" ? "direct" : "via USD",
+      time: ts.length ? Math.min(...ts) : staticData.generated,
+    };
+  }
+
+  if (path === "rates") {
+    const src = p.source || "yahoo", r = usdRates(src), base = name(p.base);
+    if (!(base in r)) throw new Error(`No quote for ${base}`);
+    const rates = {};
+    for (const c in r) rates[c] = r[c] / r[base];
+    return { base, source: src, rates, unavailable: staticData.sources[src].unavailable,
+      time: staticData.generated };
+  }
+
+  if (path === "history") {
+    const from = name(p.from), to = name(p.to);
+    const [hb, hq] = await Promise.all([usdHistory(from), usdHistory(to)]);
+    const sb = hb && pickRange(hb, p.range), sq = hq && pickRange(hq, p.range);
+    // Match the two series by time bucket (30 min intraday, else one day).
+    const bucket = p.range === "5d" ? 1800 : 86400;
+    const index = (s) => s && new Map(s.map(([t, v]) => [Math.floor(t / bucket), [t, v]]));
+    const ib = index(sb), iq = index(sq);
+    const keys = [...(iq || ib).keys()].filter((k) => !ib || !iq || ib.has(k));
+    const points = keys.sort((a, b) => a - b).map((k) => {
+      const b = ib ? ib.get(k)[1] : 1, [t, q] = iq ? iq.get(k) : [ib.get(k)[0], 1];
+      return [t, q / b];
+    });
+    return { base: from, quote: to, range: p.range, points };
+  }
+  throw new Error(`unknown path ${path}`);
 }
 
 // ---------- formatting ----------
@@ -174,7 +270,7 @@ function drawChart(points, quote) {
 async function loadAll() {
   const base = els.from.value;
   els.loadAll.disabled = true;
-  els.loadAll.textContent = "Loading every currency… (first load can take ~20s)";
+  els.loadAll.textContent = staticData ? "Loading…" : "Loading every currency… (first load can take ~20s)";
   els.tableNote.textContent = "";
   try {
     state.allRates = await api("rates", { base, source: source() });
@@ -233,6 +329,12 @@ function onPairChange() {
 }
 
 async function init() {
+  await detectMode();
+  if (staticData) {
+    $("#mode-note").textContent =
+      `Rates are snapshots refreshed about every hour (last update ${fmtTime(staticData.generated)}).`;
+    els.loadAll.textContent = "Show rates for every currency";
+  }
   const list = await api("currencies", {});
   const opts = list.map((c) => `<option value="${c.code}">${c.code} — ${escapeHtml(c.name)}</option>`).join("");
   els.from.innerHTML = opts;
