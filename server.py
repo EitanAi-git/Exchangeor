@@ -120,6 +120,8 @@ def yahoo_pair(base, quote):
 # --------------------------------------------------------------------------- #
 
 GOOGLE_PRICE_RE = re.compile(r'data-last-price="([0-9.eE+-]+)"')
+# The big visible price; used when the data attribute is missing.
+GOOGLE_PRICE_DIV_RE = re.compile(r'class="YMlKec fxKbKc">\s*([0-9][0-9,]*\.?[0-9]*)\s*<')
 GOOGLE_TIME_RE = re.compile(r'data-last-normal-market-timestamp="(\d+)"')
 
 
@@ -127,12 +129,12 @@ def google_pair(base, quote):
     url = f"https://www.google.com/finance/quote/{base}-{quote}?hl=en"
     # The CONSENT cookie skips the EU cookie wall that would hide the quote.
     html = http_get(url, headers={"Cookie": "CONSENT=YES+cb", "Accept-Language": "en"})
-    match = GOOGLE_PRICE_RE.search(html)
+    match = GOOGLE_PRICE_RE.search(html) or GOOGLE_PRICE_DIV_RE.search(html)
     if not match:
         title = re.search(r"<title>(.*?)</title>", html, re.S)
         hint = f" (page: {title.group(1).strip()[:80]})" if title else ""
         raise RateError(f"Google: no price for {base}/{quote}{hint}")
-    price = float(match.group(1))
+    price = float(match.group(1).replace(",", ""))
     if not valid_price(price):
         raise RateError(f"Google: bad price for {base}/{quote}")
     ts = GOOGLE_TIME_RE.search(html)

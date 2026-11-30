@@ -47,6 +47,21 @@ def fetch_quotes(source):
     return {"rates": rates, "times": times, "unavailable": sorted(missing)}, missing
 
 
+def diagnose_google():
+    """Print what Google's page looks like around the price, to fix parsing."""
+    import re
+    try:
+        html = server.http_get("https://www.google.com/finance/quote/USD-EUR?hl=en",
+                               headers={"Cookie": "CONSENT=YES+cb", "Accept-Language": "en"})
+    except server.RateError as exc:
+        print("google diagnose:", exc)
+        return
+    print(f"google diagnose: {len(html)} bytes")
+    for pat in (r"last-price", r"YMlKec", r"0\.[89]\d{3}"):
+        for m in list(re.finditer(pat, html))[:3]:
+            print(f"  [{pat}] ...{html[max(0, m.start() - 150):m.end() + 100]!r}")
+
+
 def fetch_history(code):
     out = {}
     for range_, interval in HISTORY.items():
@@ -71,6 +86,9 @@ def main(out_dir):
               f"{len(missing)} unavailable: {' '.join(sorted(missing))}")
         for code in sorted(missing)[:2]:
             print(f"  e.g. {code}: {missing[code]}")
+
+    if len(sources["google"]["rates"]) < 50:
+        diagnose_google()
 
     if len(sources["yahoo"]["rates"]) < 50:
         sys.exit("Too few Yahoo quotes - refusing to publish a broken site.")
